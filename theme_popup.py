@@ -8384,15 +8384,16 @@ class ThemeManager(WorkspacesPageMixin, AskPageMixin, Gtk.Application):
         """Place the card's top-left at `position` (monitor-relative, kept on
         screen), or center it for None."""
         if position is not None:
-            geo = self.monitor_geometry()
-            if geo is not None:
-                # Cover both the current allocation and a pending larger request.
-                width = max(self.window.get_width(), self.window.measure(Gtk.Orientation.HORIZONTAL, -1)[0])
-                height = max(self.window.get_height(), self.window.measure(Gtk.Orientation.VERTICAL, width)[0])
-                max_x = max(0, geo.width - width)
-                max_y = max(0, geo.height - height)
-                position = (min(max(0, int(position[0])), max_x),
-                            min(max(0, int(position[1])), max_y))
+            mapped = self.window is not None and self.window.get_mapped()
+            geo = self.monitor_geometry() if mapped else None
+            mon_w, mon_h = (geo.width, geo.height) if geo is not None else monitor_size()
+            # Cover both the current allocation and a pending larger request.
+            width = max(self.window.get_width(), self.window.measure(Gtk.Orientation.HORIZONTAL, -1)[0])
+            height = max(self.window.get_height(), self.window.measure(Gtk.Orientation.VERTICAL, width)[0])
+            max_x = max(0, mon_w - width)
+            max_y = max(0, mon_h - height)
+            position = (min(max(0, int(position[0])), max_x),
+                        min(max(0, int(position[1])), max_y))
         self.position = position
         for edge in (Gtk4LayerShell.Edge.TOP, Gtk4LayerShell.Edge.LEFT):
             Gtk4LayerShell.set_anchor(self.window, edge, position is not None)
@@ -8434,9 +8435,11 @@ class ThemeManager(WorkspacesPageMixin, AskPageMixin, Gtk.Application):
 
     def size_state(self) -> str:
         """"default", "max" or "between"."""
-        if (self.card_w, self.list_h) == (CARD_WIDTH, LIST_HEIGHT):
-            return "default"
         max_w, max_h = self.size_limits()
+        def_w = max(CARD_WIDTH, min(CARD_WIDTH, max_w))
+        def_h = max(theme_core.MIN_WINDOW_SIZE[1], min(LIST_HEIGHT, max_h))
+        if (self.card_w, self.list_h) == (def_w, def_h):
+            return "default"
         if (self.card_w, self.list_h) == (max(CARD_WIDTH, max_w), max(theme_core.MIN_WINDOW_SIZE[1], max_h)):
             return "max"
         return "between"
